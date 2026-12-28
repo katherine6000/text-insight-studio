@@ -34,7 +34,7 @@ WORD_RE = re.compile(r"[A-Za-z][A-Za-z'-]*")
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'])")
 
 ACTION_PATTERNS = [
-    re.compile(r"\b(?:TODO|Action(?: item)?)\s*[:\-]\s*(.+)", re.IGNORECASE),
+    re.compile(r"\b(?:TODO|Action(?: item)?)\s*[:\-]\s*([^.!?\n]+)", re.IGNORECASE),
     re.compile(r"\b([A-Z][a-z]+ will [^.!?\n]+)"),
     re.compile(r"\b((?:We|I|You|The team) (?:need to|must|should) [^.!?\n]+)", re.IGNORECASE),
     re.compile(r"\b(Please [^.!?\n]+)", re.IGNORECASE),
