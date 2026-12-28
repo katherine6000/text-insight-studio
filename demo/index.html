@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text Insight Studio</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7fb; --card:#ffffff; --text:#17203a; --muted:#5b657d; --accent:#5b5bd6; --border:#dde1ee; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#10131d; --card:#191e2e; --text:#eef0ff; --muted:#a7aec4; --accent:#9a9aff; --border:#2b3250; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 56px; }
+  h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); margin: 0 0 8px; }
+  .lede { color: var(--muted); max-width: 70ch; line-height: 1.55; margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 18px; }
+  label { font-weight: 650; display:block; margin-bottom: 8px; }
+  textarea { width:100%; min-height: 190px; resize: vertical; border:1px solid var(--border); border-radius:12px; padding:14px; font: inherit; line-height:1.5; background:transparent; color:inherit; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px; }
+  button { border:1px solid var(--border); background:transparent; color:inherit; border-radius:999px; padding:9px 16px; font:inherit; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:650; }
+  select { font:inherit; padding:8px; border-radius:8px; border:1px solid var(--border); background:transparent; color:inherit; }
+  h2 { font-size:1.05rem; margin:0 0 10px; }
+  p, li { line-height:1.55; }
+  .muted { color:var(--muted); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1px solid var(--border); border-radius:999px; padding:4px 12px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .stat { border:1px solid var(--border); border-radius:12px; padding:14px; }
+  .stat strong { display:block; font-size:1.4rem; }
+  a { color: var(--accent); }
+  footer { color:var(--muted); font-size:.92rem; line-height:1.55; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Text Insight Studio</h1>
+  <p class="lede">Paste meeting notes, an article, or a project update. Get an extractive summary, keywords, action items, and reading stats in seconds. Everything runs locally in your browser — your text is never uploaded.</p>
+
+  <section class="card">
+    <label for="input">Your text</label>
+    <textarea id="input"></textarea>
+    <div class="row">
+      <button class="primary" id="analyze">Analyze text</button>
+      <button id="sample">Load sample</button>
+      <button id="clear">Clear</button>
+      <label for="sentences" style="margin:0">Summary sentences</label>
+      <select id="sentences"><option>2</option><option selected>3</option><option>5</option></select>
+      <button id="download" disabled>Download Markdown report</button>
+    </div>
+    <p class="muted" id="status" role="status"></p>
+  </section>
+
+  <section class="card"><h2>Summary</h2><p id="summary" class="muted">Run the analysis to see a summary.</p></section>
+  <section class="card"><h2>Keywords</h2><div class="chips" id="keywords"><span class="muted">No keywords yet.</span></div></section>
+  <section class="card"><h2>Action items</h2><ul id="actions"><li class="muted">No action items yet.</li></ul></section>
+  <section class="card"><h2>Reading stats</h2><div class="stats" id="stats"></div></section>
+
+  <footer>
+    <p>Honest by design: this is a transparent, rule-based tool, not a language model. Every summary sentence is copied from your original text, and action items are matched with visible patterns such as “TODO:”, “Name will …”, and “We need to …”.</p>
+    <p>Source code, tests, and the command-line version: <a href="https://github.com/katherine6000/text-insight-studio">github.com/katherine6000/text-insight-studio</a></p>
+  </footer>
+</main>
+<script>
+const SAMPLE = `Customer onboarding is the team's top priority this quarter.
+The onboarding checklist reduced setup time for new customers.
+Support tickets show that customers still struggle with the first import.
+A shorter onboarding guide would help customers finish setup faster.
+The weather was mild during the offsite lunch.
+TODO: publish the shorter onboarding guide.
+Maria will review the import error messages by Friday.
+We need to measure onboarding completion every week.`;
+
+const STOP = new Set("a about above after again all also am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers him his how i if in into is it its just me more most my no nor not now of off on once only or other our out over own same she should so some such than that the their them then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your".split(" "));
+const $ = id => document.getElementById(id);
+let lastReport = "";
+
+function words(text) { return (text.toLowerCase().match(/[a-z][a-z'-]*/g) || []).map(w => w.replace(/^[-']+|[-']+$/g, "")); }
+function contentWords(text) { return words(text).filter(w => w.length > 2 && !STOP.has(w)); }
+function sentences(text) {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (!normalized) return [];
+  return normalized.split(/(?<=[.!?])\s+(?=[A-Z0-9"'])/).map(s => s.trim()).filter(Boolean);
+}
+function frequencies(text) {
+  const counts = new Map();
+  for (const w of contentWords(text)) counts.set(w, (counts.get(w) || 0) + 1);
+  return counts;
+}
+function keywords(text, limit = 8) {
+  return [...frequencies(text).entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([w]) => w);
+}
+function summarize(text, limit) {
+  const all = sentences(text);
+  if (all.length <= limit) return all;
+  const freq = frequencies(text);
+  const max = Math.max(...freq.values(), 1);
+  const scored = all.map((sentence, index) => {
+    const ws = contentWords(sentence);
+    let score = ws.reduce((sum, w) => sum + (freq.get(w) || 0) / max, 0) / Math.sqrt(Math.max(ws.length, 1));
+    score *= 1 + 0.15 / (index + 1);
+    return { sentence, index, score };
+  });
+  return scored.sort((a, b) => b.score - a.score).slice(0, limit).sort((a, b) => a.index - b.index).map(x => x.sentence);
+}
+function actionItems(text, limit = 10) {
+  const patterns = [
+    /\b(?:TODO|Action(?: item)?)\s*[:\-]\s*(.+)/gi,
+    /\b([A-Z][a-z]+ will [^.!?\n]+)/g,
+    /\b((?:We|I|You|The team) (?:need to|must|should) [^.!?\n]+)/gi,
+    /\b(Please [^.!?\n]+)/gi
+  ];
+  const found = [], seen = new Set();
+  for (const line of text.split(/\n/)) {
+    for (const pattern of patterns) {
+      for (const match of line.matchAll(pattern)) {
+        let action = match[1].trim().replace(/^[-*• ]+/, "").replace(/\.$/, "");
+        if (!action) continue;
+        action = action[0].toUpperCase() + action.slice(1) + ".";
+        if (!seen.has(action.toLowerCase())) { seen.add(action.toLowerCase()); found.push(action); }
+        if (found.length >= limit) return found;
+      }
+    }
+  }
+  return found;
+}
+function analyze() {
+  const text = $("input").value;
+  if (!text.trim()) { $("status").textContent = "Please paste some text first, or load the sample."; return; }
+  const limit = Number($("sentences").value);
+  const summary = summarize(text, limit);
+  const keys = keywords(text);
+  const actions = actionItems(text);
+  const wordCount = words(text).length;
+  const sentenceCount = sentences(text).length;
+  const minutes = Math.max(wordCount / 200, 0.1).toFixed(1);
+
+  $("summary").textContent = summary.join(" ");
+  $("summary").classList.remove("muted");
+  $("keywords").innerHTML = keys.length ? keys.map(k => `<span class="chip"></span>`).join("") : "<span class='muted'>None found.</span>";
+  [...$("keywords").querySelectorAll(".chip")].forEach((chip, i) => chip.textContent = keys[i]);
+  $("actions").innerHTML = actions.length ? actions.map(() => "<li></li>").join("") : "<li class='muted'>No action items detected.</li>";
+  [...$("actions").querySelectorAll("li")].forEach((li, i) => { if (actions[i]) li.textContent = actions[i]; });
+  const stats = [["Words", wordCount], ["Sentences", sentenceCount],
+    ["Avg. words / sentence", sentenceCount ? (wordCount / sentenceCount).toFixed(1) : "0"],
+    ["Reading time", minutes + " min"]];
+  $("stats").innerHTML = stats.map(([label]) => `<div class="stat"><strong></strong><span class="muted"></span></div>`).join("");
+  [...$("stats").querySelectorAll(".stat")].forEach((el, i) => {
+    el.querySelector("strong").textContent = stats[i][1];
+    el.querySelector("span").textContent = stats[i][0];
+  });
+  lastReport = `# Text Insight Report\n\n## Summary\n\n${summary.join(" ")}\n\n## Keywords\n\n${keys.join(", ") || "None found."}\n\n## Action items\n\n${actions.length ? actions.map(a => `- [ ] ${a}`).join("\n") : "No action items detected."}\n\n## Reading stats\n\n- Words: ${wordCount}\n- Sentences: ${sentenceCount}\n- Estimated reading time: ${minutes} minutes\n`;
+  $("download").disabled = false;
+  $("status").textContent = "Done. Your text stayed in this browser tab.";
+}
+$("analyze").addEventListener("click", analyze);
+$("sample").addEventListener("click", () => { $("input").value = SAMPLE; analyze(); });
+$("clear").addEventListener("click", () => { $("input").value = ""; $("status").textContent = ""; $("download").disabled = true; });
+$("download").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([lastReport], { type: "text/markdown" }));
+  const link = Object.assign(document.createElement("a"), { href: url, download: "text-insight-report.md" });
+  link.click();
+  URL.revokeObjectURL(url);
+});
+$("input").value = SAMPLE;
+analyze();
+</script>
+</body>
+</html>
