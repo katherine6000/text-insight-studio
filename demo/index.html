@@ -104,7 +104,7 @@ function summarize(text, limit) {
 }
 function actionItems(text, limit = 10) {
   const patterns = [
-    /\b(?:TODO|Action(?: item)?)\s*[:\-]\s*(.+)/gi,
+    /\b(?:TODO|Action(?: item)?)\s*[:\-]\s*([^.!?\n]+)/gi,
     /\b([A-Z][a-z]+ will [^.!?\n]+)/g,
     /\b((?:We|I|You|The team) (?:need to|must|should) [^.!?\n]+)/gi,
     /\b(Please [^.!?\n]+)/gi
