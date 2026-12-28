@@ -26,6 +26,20 @@ class TextInsightTests(unittest.TestCase):
         self.assertIn("Maria will review the import error messages by Friday.", actions)
         self.assertIn("We need to measure onboarding completion every week.", actions)
 
+    def test_action_items_on_one_line_do_not_merge_or_duplicate(self):
+        text = (
+            "Release planning is the focus of this week. "
+            "TODO: publish the release schedule. "
+            "Alex will confirm the launch date tomorrow."
+        )
+        self.assertEqual(
+            extract_action_items(text),
+            [
+                "Publish the release schedule.",
+                "Alex will confirm the launch date tomorrow.",
+            ],
+        )
+
     def test_report_contains_keywords_and_stats(self):
         insight = analyze(SAMPLE, sentence_limit=2)
         report = build_markdown_report(insight)
