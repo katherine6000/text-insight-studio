@@ -14,11 +14,13 @@ Long notes hide the decisions and next steps. Text Insight Studio gives you a fi
 - **Keywords** — surfaces the most frequent meaningful terms.
 - **Action items** — detects patterns such as `TODO: ...`, `Maria will ...`, `We need to ...`, and `Please ...`.
 - **Reading stats** — word count, sentence count, average sentence length, and estimated reading time.
-- **Markdown report** — download or save a clean report you can paste into your notes.
+- **Markdown report** — copy or download a clean report you can paste into your notes.
+- **Local file import** — open or drag in a `.txt` or `.md` file in the demo; it is read in your browser and never uploaded.
+- **Summary length** — choose 2, 3, or 5 summary sentences in the demo or with `--sentences` in the CLI.
 
 ## Try it in one minute
 
-Open the [live demo](https://huggingface.co/spaces/katherine60/text-insight-studio), keep the pre-filled sample or paste your own text, and click **Analyze text**. Your text never leaves your browser.
+Open the [live demo](https://huggingface.co/spaces/katherine60/text-insight-studio), keep the pre-filled sample, paste your own text, or open/drag in a `.txt` or `.md` file, then click **Analyze text**. Your text never leaves your browser.
 
 ## Command-line version
 
