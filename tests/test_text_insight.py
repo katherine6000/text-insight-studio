@@ -48,6 +48,10 @@ class TextInsightTests(unittest.TestCase):
         self.assertIn("## Action items", report)
         self.assertGreater(insight.word_count, 40)
 
+    def test_summary_length_options_are_respected(self):
+        for limit in (2, 3, 5):
+            self.assertEqual(len(summarize(SAMPLE, sentence_limit=limit)), limit)
+
     def test_empty_text_is_rejected(self):
         with self.assertRaises(ValueError):
             analyze("   ")
