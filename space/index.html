@@ -28,13 +28,15 @@
   .stat { border:1px solid var(--border); border-radius:12px; padding:14px; }
   .stat strong { display:block; font-size:1.4rem; }
   a { color: var(--accent); }
+  textarea.dragover { outline: 2px dashed var(--accent); outline-offset: 3px; }
+  input[type="file"] { max-width: 100%; font: inherit; }
   footer { color:var(--muted); font-size:.92rem; line-height:1.55; }
 </style>
 </head>
 <body>
 <main>
   <h1>Text Insight Studio</h1>
-  <p class="lede">Paste meeting notes, an article, or a project update. Get an extractive summary, keywords, action items, and reading stats in seconds. Everything runs locally in your browser — your text is never uploaded.</p>
+  <p class="lede">Paste meeting notes, an article, or a project update — or open a .txt or .md file from your device. Get an extractive summary, keywords, action items, and reading stats in seconds. Everything runs locally in your browser — your text is never uploaded.</p>
 
   <section class="card">
     <label for="input">Your text</label>
@@ -45,7 +47,10 @@
       <button id="clear">Clear</button>
       <label for="sentences" style="margin:0">Summary sentences</label>
       <select id="sentences"><option>2</option><option selected>3</option><option>5</option></select>
+      <button id="copy" disabled>Copy Markdown report</button>
       <button id="download" disabled>Download Markdown report</button>
+      <label for="file" style="margin:0">Open file</label>
+      <input type="file" id="file" accept=".txt,.md,text/plain,text/markdown">
     </div>
     <p class="muted" id="status" role="status"></p>
   </section>
@@ -150,11 +155,44 @@ function analyze() {
   });
   lastReport = `# Text Insight Report\n\n## Summary\n\n${summary.join(" ")}\n\n## Keywords\n\n${keys.join(", ") || "None found."}\n\n## Action items\n\n${actions.length ? actions.map(a => `- [ ] ${a}`).join("\n") : "No action items detected."}\n\n## Reading stats\n\n- Words: ${wordCount}\n- Sentences: ${sentenceCount}\n- Estimated reading time: ${minutes} minutes\n`;
   $("download").disabled = false;
+  $("copy").disabled = false;
   $("status").textContent = "Done. Your text stayed in this browser tab.";
 }
 $("analyze").addEventListener("click", analyze);
 $("sample").addEventListener("click", () => { $("input").value = SAMPLE; analyze(); });
-$("clear").addEventListener("click", () => { $("input").value = ""; $("status").textContent = ""; $("download").disabled = true; });
+$("clear").addEventListener("click", () => { $("input").value = ""; $("status").textContent = ""; $("download").disabled = true; $("copy").disabled = true; lastReport = ""; });
+$("sentences").addEventListener("change", () => { if ($("input").value.trim()) analyze(); });
+async function loadFile(file) {
+  if (!file) return;
+  if (!/\.(txt|md)$/i.test(file.name)) { $("status").textContent = "Please choose a .txt or .md file."; return; }
+  try {
+    $("input").value = await file.text();
+    analyze();
+    $("status").textContent = `Loaded ${file.name} locally. Nothing was uploaded.`;
+  } catch { $("status").textContent = "That file could not be read in this browser."; }
+}
+$("file").addEventListener("change", event => loadFile(event.target.files[0]));
+for (const eventName of ["dragenter", "dragover"]) {
+  $("input").addEventListener(eventName, event => { event.preventDefault(); $("input").classList.add("dragover"); });
+}
+for (const eventName of ["dragleave", "drop"]) {
+  $("input").addEventListener(eventName, event => { event.preventDefault(); $("input").classList.remove("dragover"); });
+}
+$("input").addEventListener("drop", event => loadFile(event.dataTransfer.files[0]));
+$("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(lastReport);
+    $("status").textContent = "Markdown report copied.";
+  } catch {
+    const helper = document.createElement("textarea");
+    helper.value = lastReport;
+    document.body.appendChild(helper);
+    helper.select();
+    const copied = document.execCommand("copy");
+    helper.remove();
+    $("status").textContent = copied ? "Markdown report copied." : "Copy failed in this browser — use Download Markdown report instead.";
+  }
+});
 $("download").addEventListener("click", () => {
   const url = URL.createObjectURL(new Blob([lastReport], { type: "text/markdown" }));
   const link = Object.assign(document.createElement("a"), { href: url, download: "text-insight-report.md" });
